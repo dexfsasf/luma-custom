@@ -1,2 +1,2 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Preserve preferred editable third-party artwork as opaque source assets.
+assets/weather/kuankuan/source/*.ai binary
