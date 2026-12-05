@@ -243,6 +243,7 @@ pub enum Request {
     Uninstall(String),
     /// Read (`None`) or change Luma's TV input registration.
     TvInput(Option<bool>),
+    CableStartup(bool),
     Recent {
         generation: u64,
         command: crate::recents::Command,
@@ -259,6 +260,7 @@ pub enum Response {
         id: String,
         result: Result<(), String>,
     },
+    CableStartup { enabled: bool, result: Result<(), String> },
     TvInput {
         request: Option<bool>,
         result: Result<bool, String>,
@@ -442,6 +444,10 @@ impl Platform {
                         };
                         Response::Launched { id, result }
                     }
+                    Request::CableStartup(enabled) => Response::CableStartup {
+                        enabled,
+                        result: if webos { cable_startup(enabled) } else { Ok(()) },
+                    },
                     Request::TvInput(request) => Response::TvInput {
                         request,
                         result: if webos {
@@ -565,6 +571,14 @@ pub fn update_result_for(
     serde_json::from_str(output)
         .map(Some)
         .map_err(|e| format!("Invalid installer result: {e}"))
+}
+
+/// Install or remove the fixed, packaged power-event monitor via Homebrew's root service.
+fn cable_startup(enabled: bool) -> Result<(), String> {
+    let script = install_dir()?.join("cable-startup.sh");
+    let command = format!("/bin/sh {} {}", update_argument(&script.to_string_lossy()), if enabled { "enable" } else { "disable" });
+    let envelope = call("luna://org.webosbrew.hbchannel.service/exec", json!({"command": command}))?;
+    command_reply(&envelope).map(|_| ())
 }
 
 /// Reads or changes whether LG lists Luma as a TV input, through the packaged native helper

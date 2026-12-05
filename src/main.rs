@@ -446,6 +446,7 @@ fn effects(
             }
             Effect::Weather(command) => weather.send(command),
             Effect::TvInput(request) => platform.send(Request::TvInput(request)),
+            Effect::CableStartup(enabled) => platform.send(Request::CableStartup(enabled)),
         }
     }
     true
@@ -836,7 +837,7 @@ fn run() -> Result<(), String> {
     };
     // Start the preview with the user's current choices, but keep test favorites
     // and hidden placeholders out of their normal preferences file.
-    let initial_preferences = if options.test_extra_apps > 0
+    let mut initial_preferences = if options.test_extra_apps > 0
         && options.preferences.is_none()
         && !preferences_path.exists()
     {
@@ -852,6 +853,10 @@ fn run() -> Result<(), String> {
         app_artwork::set_disk_cache(directory.join("icon-cache"));
         renderer::set_program_cache(directory.join("shader-cache"));
         preload::set_image_cache(directory.join("image-cache"));
+    }
+    if webos && !initial_preferences.custom_readability_migrated {
+        initial_preferences.reduced_motion = true;
+        initial_preferences.custom_readability_migrated = true;
     }
     let mut state = State::new(initial_preferences);
     if let Some(version) = &options.test_update_version {
@@ -915,6 +920,14 @@ fn run() -> Result<(), String> {
         &webhook_service,
         &updates,
     );
+    // Queue behind the initial inventory request. Enabling the monitor never launches HDMI now;
+    // only subsequent actual power events can trigger a switch.
+    if webos {
+        platform.send(Request::CableStartup(state.preferences.cable_on_power_on));
+        if let Err(error) = storage::save(&preferences_path, &state.preferences) {
+            eprintln!("Save custom preferences: {error}");
+        }
+    }
     startup_stage("preferences and workers");
 
     // The first scene's images need no GL context: decode them on other cores while SDL,
@@ -1492,6 +1505,12 @@ fn run() -> Result<(), String> {
                                 &updates,
                             );
                         }
+                    }
+                }
+                Response::CableStartup { enabled, result } => {
+                    if let Err(error) = result {
+                        eprintln!("Cable startup ({enabled}): {error}");
+                        state.notify(state.preferences.language.t("customCableStartupError"));
                     }
                 }
                 Response::TvInput { request, result } => {

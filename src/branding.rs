@@ -62,7 +62,7 @@ pub const BRANDS: &[Brand] = &[
         category: "Utilities",
     },
     video("netflix", "Netflix", &["netflix"]),
-    video("youtube", "YouTube", &["youtube.leanback.v4"]),
+    video("youtube", "YouTube", &["youtube.leanback.v4", "org.bolli.youtube"]),
     video(
         "apple-tv",
         "Apple TV",

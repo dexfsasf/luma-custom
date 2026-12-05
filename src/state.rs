@@ -262,6 +262,7 @@ pub enum Effect {
     Weather(weather::Command),
     /// Read (`None`) or change Luma's TV input registration.
     TvInput(Option<bool>),
+    CableStartup(bool),
     UpdateDownload(String),
 }
 
@@ -653,7 +654,7 @@ impl State {
         self.subpage = None;
         self.panel_started = None;
         if self.page == Page::Home {
-            self.focus = self.first_content();
+            self.focus = self.preferred_home_focus();
         } else if self.page == Page::Settings {
             self.section = 0;
             self.focus = Target::Sidebar(0);
@@ -714,6 +715,7 @@ impl State {
         {
             return vec![];
         }
+        self.preferences.last_home_app = Some(id.into());
         let count = self
             .preferences
             .app_launch_counts
@@ -1025,6 +1027,9 @@ impl State {
         self.error = None;
         self.inventory_failures = 0;
         self.dirty = true;
+        if self.page == Page::Home && matches!(self.focus, Target::Nav(0) | Target::SettingsMenu) {
+            self.focus = self.preferred_home_focus();
+        }
         self.reconcile_focus();
     }
 
@@ -1120,6 +1125,17 @@ impl State {
         {
             self.focus = Target::Input(input.id.clone());
         }
+    }
+
+    fn preferred_home_focus(&self) -> Target {
+        if self.preferences.remember_home_app {
+            if let Some(id) = self.preferences.last_home_app.as_ref() {
+                if self.dock_apps().iter().take(HOME_DOCK_SLOTS).any(|app| &app.id == id) {
+                    return Target::App(id.clone());
+                }
+            }
+        }
+        self.first_content()
     }
 
     pub fn first_content(&self) -> Target {
@@ -2845,6 +2861,7 @@ impl State {
                 if let Some(input) = self.cable_input() {
                     let id = input.id.clone();
                     self.preferences.cable_input = Some(id.clone());
+                    self.preferences.last_home_app = Some("luma.local.cable".into());
                     return vec![Effect::Save, Effect::Launch(id)];
                 }
                 self.notify(self.preferences.language.t("cableChooseInput"));
@@ -3313,6 +3330,12 @@ impl State {
                         return vec![];
                     }
                     2 => self.preferences.reduced_motion = !self.preferences.reduced_motion,
+                    20 => self.preferences.home_text_size = (self.preferences.home_text_size.min(2) + 1) % 3,
+                    21 => self.preferences.remember_home_app = !self.preferences.remember_home_app,
+                    22 => {
+                        self.preferences.cable_on_power_on = !self.preferences.cable_on_power_on;
+                        return vec![Effect::Save, Effect::CableStartup(self.preferences.cable_on_power_on)];
+                    }
                     11 => self.preferences.ui_sounds = !self.preferences.ui_sounds,
                     12 => {
                         self.subpage = Some(Subpage::RecentApps);

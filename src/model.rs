@@ -490,6 +490,13 @@ impl WidgetPosition {
 pub struct Preferences {
     /// Most recently chosen HDMI input, used to resolve ambiguous cable connections.
     pub cable_input: Option<String>,
+    /// 0 normal, 1 large (default), 2 extra large. Only Home typography changes.
+    pub home_text_size: u8,
+    pub remember_home_app: bool,
+    pub last_home_app: Option<String>,
+    pub cable_on_power_on: bool,
+    /// One-time migration to reduced motion for existing custom installs.
+    pub custom_readability_migrated: bool,
     pub extra_crypto: Vec<crate::markets::Settings>,
     pub extra_stocks: Vec<crate::markets::Settings>,
     pub extra_weather: Vec<WeatherWidgetSettings>,
@@ -557,6 +564,11 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             cable_input: None,
+            home_text_size: 1,
+            remember_home_app: false,
+            last_home_app: None,
+            cable_on_power_on: true,
+            custom_readability_migrated: false,
             extra_crypto: vec![],
             extra_stocks: vec![],
             extra_weather: vec![],
